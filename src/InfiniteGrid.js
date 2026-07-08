@@ -77,7 +77,7 @@ export default class InfiniteGrid {
 			ease: 'expo.inOut',
 			x: 0,
 			y: 0,
-			stagger: 0.05,
+			stagger: 0.08,
 		});
 	}
 
@@ -215,11 +215,11 @@ export default class InfiniteGrid {
 
 		this.scroll.delta.x.t = this.scroll.current.x - this.scroll.last.x;
 		this.scroll.delta.y.t = this.scroll.current.y - this.scroll.last.y;
-		this.scroll.delta.x.c += (this.scroll.delta.x.t - this.scroll.delta.x.c) * 0.04;
-		this.scroll.delta.y.c += (this.scroll.delta.y.t - this.scroll.delta.y.c) * 0.04;
-		this.mouse.x.c += (this.mouse.x.t - this.mouse.x.c) * 0.04;
-		this.mouse.y.c += (this.mouse.y.t - this.mouse.y.c) * 0.04;
-		this.mouse.press.c += (this.mouse.press.t - this.mouse.press.c) * 0.04;
+		this.scroll.delta.x.c += (this.scroll.delta.x.t - this.scroll.delta.x.c) * 0.08;
+		this.scroll.delta.y.c += (this.scroll.delta.y.t - this.scroll.delta.y.c) * 0.08;
+		this.mouse.x.c += (this.mouse.x.t - this.mouse.x.c) * 0.08;
+		this.mouse.y.c += (this.mouse.y.t - this.mouse.y.c) * 0.08;
+		this.mouse.press.c += (this.mouse.press.t - this.mouse.press.c) * 0.08;
 
 		const dirX = this.scroll.current.x > this.scroll.last.x ? 'right' : 'left';
 		const dirY = this.scroll.current.y > this.scroll.last.y ? 'down' : 'up';
@@ -245,7 +245,7 @@ export default class InfiniteGrid {
 			const fx = item.x + scrollX + item.extraX + newX;
 			const fy = item.y + scrollY + item.extraY + newY;
 			item.el.style.transform = `translate(${fx}px, ${fy}px)`;
-			item.img.style.transform = `scale(${1.2 + 0.2 * this.mouse.press.c * item.ease}) translate(${-this.mouse.x.c * item.ease * 10}%, ${-this.mouse.y.c * item.ease * 10}%)`;
+			item.img.style.transform = `scale(${1.5 + 0.2 * this.mouse.press.c * item.ease}) translate(${-this.mouse.x.c * item.ease * 10}%, ${-this.mouse.y.c * item.ease * 10}%)`;
 		});
 
 		this.scroll.last.x = this.scroll.current.x;
