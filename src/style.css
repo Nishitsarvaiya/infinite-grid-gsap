@@ -122,3 +122,90 @@ html.dragging .infinite-grid {
 .infinite-grid {
 	z-index: 1;
 }
+
+.infinite-grid.list-mode {
+	cursor: default;
+}
+
+.infinite-grid.list-mode .item {
+	cursor: default;
+}
+
+.infinite-grid.list-mode .item:hover .text {
+	opacity: 0;
+}
+
+.infinite-grid.list-mode .item:hover .text .line {
+	transform: translateY(110%);
+}
+
+.view-toggle {
+	position: fixed;
+	top: 2rem;
+	left: 2rem;
+	z-index: 20;
+	display: flex;
+	gap: 0.25rem;
+	border: 1px solid var(--border);
+	padding: 0.25rem;
+	background: var(--bg);
+}
+
+.view-toggle button {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-size: 0.7rem;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	padding: 0.4rem 1rem;
+	cursor: pointer;
+	opacity: 0.4;
+	transition: opacity 0.3s cubic-bezier(0.19, 0, 0.22, 1), background 0.3s cubic-bezier(0.19, 0, 0.22, 1);
+}
+
+.view-toggle button:hover {
+	opacity: 0.8;
+}
+
+.view-toggle button.active {
+	opacity: 1;
+	background: var(--accent-bg);
+}
+
+.list-view {
+	position: fixed;
+	left: 4vw;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 10;
+	width: min(38vw, 30rem);
+	pointer-events: none;
+}
+
+.list-view.visible {
+	pointer-events: auto;
+}
+
+.list-row {
+	display: flex;
+	align-items: baseline;
+	gap: 1.25rem;
+	padding: 0.65rem 0;
+	border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+	font-size: 1.25rem;
+	cursor: pointer;
+	opacity: 0;
+	transition: padding-left 0.4s cubic-bezier(0.19, 0, 0.22, 1);
+}
+
+.list-row .num {
+	font-size: 0.7rem;
+	opacity: 0.5;
+}
+
+.list-row:hover,
+.list-row.active {
+	padding-left: 0.75rem;
+}

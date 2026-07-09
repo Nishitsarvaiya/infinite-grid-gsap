@@ -28,6 +28,10 @@ export default class InfiniteGrid {
 
 		this.items = [];
 
+		this.view = 'grid';
+		this.frozen = false;
+		this.isAnimating = false;
+
 		this.onResize = this.onResize.bind(this);
 		this.onWheel = this.onWheel.bind(this);
 		this.onMouseMove = this.onMouseMove.bind(this);
@@ -48,9 +52,165 @@ export default class InfiniteGrid {
 		});
 
 		this.onResize();
+		this.buildListUI();
+		this.bindToggle();
 		this.render();
 		this.initIntro();
 		this.intro();
+	}
+
+	bindToggle() {
+		document.querySelectorAll('.view-toggle button').forEach((btn) => {
+			btn.addEventListener('click', () => this.setView(btn.dataset.view));
+		});
+	}
+
+	setView(view) {
+		if (view === this.view || this.isAnimating) return;
+		this.view = view;
+		document.querySelectorAll('.view-toggle button').forEach((btn) => {
+			btn.classList.toggle('active', btn.dataset.view === view);
+		});
+		if (view === 'list') this.toListView();
+		else this.toGridView();
+	}
+
+	buildListUI() {
+		this.$list = document.createElement('div');
+		this.$list.classList.add('list-view');
+		this.data.forEach((_, i) => {
+			const row = document.createElement('div');
+			row.classList.add('list-row');
+			const num = document.createElement('span');
+			num.classList.add('num');
+			num.textContent = String(i + 1).padStart(2, '0');
+			const title = document.createElement('span');
+			title.classList.add('title');
+			title.textContent = this.sources[i % this.sources.length].title;
+			row.appendChild(num);
+			row.appendChild(title);
+			row.addEventListener('mouseenter', () => this.focusListItem(i));
+			this.$list.appendChild(row);
+		});
+		this.$container.parentElement.appendChild(this.$list);
+	}
+
+	focusListItem(index) {
+		if (!this.reps || this.view !== 'list') return;
+		this.reps.forEach(({ item }, baseIndex) => {
+			gsap.set(item.el, { zIndex: baseIndex === index ? 100 : 10 + baseIndex });
+		});
+		[...this.$list.children].forEach((row, i) => row.classList.toggle('active', i === index));
+	}
+
+	toListView(immediate = false) {
+		this.frozen = true;
+		this.isAnimating = true;
+		this.isDragging = false;
+		document.documentElement.classList.remove('dragging');
+		this.$container.classList.add('list-mode');
+
+		// pick, per base item, the on-screen copy closest to the viewport center
+		this.reps = new Map();
+		this.items.forEach((item) => {
+			const rect = item.el.getBoundingClientRect();
+			const dist = Math.hypot(
+				rect.x + rect.width * 0.5 - this.winW * 0.5,
+				rect.y + rect.height * 0.5 - this.winH * 0.5
+			);
+			const current = this.reps.get(item.baseIndex);
+			if (!current || dist < current.dist) this.reps.set(item.baseIndex, { item, dist });
+		});
+
+		const ratio = this.items[0].h / this.items[0].w;
+		this.stack = { w: Math.min(this.winW * 0.24, 360) };
+		this.stack.h = this.stack.w * ratio;
+		this.stack.x = this.winW - this.stack.w - this.winW * 0.04;
+		this.stack.y = this.winH * 0.5 - this.stack.h * 0.5;
+
+		const dur = immediate ? 0 : 1.4;
+		const tl = gsap.timeline({
+			onComplete: () => {
+				this.isAnimating = false;
+			},
+		});
+
+		let order = 0;
+		this.items.forEach((item) => {
+			const isRep = this.reps.get(item.baseIndex).item === item;
+			if (isRep) {
+				const rect = item.el.getBoundingClientRect();
+				// re-sync gsap's transform cache — the render loop writes transforms directly
+				gsap.set(item.el, { x: rect.x, y: rect.y, zIndex: 10 + item.baseIndex });
+				gsap.set(item.img, {
+					scale: 1.5 + 0.2 * this.mouse.press.c * item.ease,
+					xPercent: -this.mouse.x.c * item.ease * 10,
+					yPercent: -this.mouse.y.c * item.ease * 10,
+				});
+				const at = order * 0.06;
+				tl.to(item.el, { x: this.stack.x, y: this.stack.y, duration: dur, ease: 'expo.inOut' }, at);
+				tl.to(item.container, { width: this.stack.w, height: this.stack.h, duration: dur, ease: 'expo.inOut' }, at);
+				tl.to(item.img, { scale: 1, xPercent: 0, yPercent: 0, duration: dur, ease: 'expo.inOut' }, at);
+				order++;
+			} else {
+				tl.to(item.el, { opacity: 0, duration: immediate ? 0 : 0.5, ease: 'power2.out' }, 0);
+			}
+		});
+
+		this.$list.classList.add('visible');
+		gsap.killTweensOf(this.$list.children);
+		gsap.fromTo(
+			this.$list.children,
+			{ y: 24, opacity: 0 },
+			{ y: 0, opacity: 1, duration: immediate ? 0 : 0.9, ease: 'expo.out', stagger: immediate ? 0 : 0.05, delay: immediate ? 0 : 0.4 }
+		);
+	}
+
+	toGridView() {
+		this.isAnimating = true;
+		this.$container.classList.remove('list-mode');
+
+		this.$list.classList.remove('visible');
+		gsap.killTweensOf(this.$list.children);
+		gsap.to(this.$list.children, { y: -12, opacity: 0, duration: 0.35, ease: 'power2.in', stagger: 0.02 });
+		[...this.$list.children].forEach((row) => row.classList.remove('active'));
+
+		const tl = gsap.timeline({
+			onComplete: () => {
+				this.frozen = false;
+				this.isAnimating = false;
+			},
+		});
+
+		let order = 0;
+		this.items.forEach((item) => {
+			const isRep = this.reps.get(item.baseIndex).item === item;
+			if (isRep) {
+				// target = exactly what the frozen render formula will produce on resume
+				const newX = 5 * this.scroll.delta.x.c * item.ease + (this.mouse.x.c - 0.5) * item.rect.width * 0.6;
+				const newY = 5 * this.scroll.delta.y.c * item.ease + (this.mouse.y.c - 0.5) * item.rect.height * 0.6;
+				const fx = item.x + this.scroll.current.x + item.extraX + newX;
+				const fy = item.y + this.scroll.current.y + item.extraY + newY;
+				const at = order * 0.05;
+				tl.to(item.el, { x: fx, y: fy, duration: 1.4, ease: 'expo.inOut' }, at);
+				tl.to(item.container, { width: item.w, height: item.h, duration: 1.4, ease: 'expo.inOut' }, at);
+				tl.to(
+					item.img,
+					{
+						scale: 1.5 + 0.2 * this.mouse.press.c * item.ease,
+						xPercent: -this.mouse.x.c * item.ease * 10,
+						yPercent: -this.mouse.y.c * item.ease * 10,
+						duration: 1.4,
+						ease: 'expo.inOut',
+					},
+					at
+				);
+				tl.set(item.el, { clearProps: 'zIndex' }, '>');
+				order++;
+			} else {
+				tl.to(item.el, { opacity: 1, duration: 0.6, ease: 'power2.out' }, 0.4);
+			}
+		});
 	}
 
 	initIntro() {
@@ -82,6 +242,7 @@ export default class InfiniteGrid {
 	}
 
 	onResize() {
+		const wasList = this.view === 'list';
 		this.winW = window.innerWidth;
 		this.winH = window.innerHeight;
 
@@ -115,7 +276,7 @@ export default class InfiniteGrid {
 		const repsX = [0, this.tileSize.w];
 		const repsY = [0, this.tileSize.h];
 
-		baseItems.forEach((base) => {
+		baseItems.forEach((base, baseIndex) => {
 			repsX.forEach((offsetX) => {
 				repsY.forEach((offsetY) => {
 					const el = document.createElement('div');
@@ -149,6 +310,7 @@ export default class InfiniteGrid {
 					this.observer.observe(title);
 
 					this.items.push({
+						baseIndex,
 						el,
 						container: itemImage,
 						wrapper,
@@ -171,16 +333,29 @@ export default class InfiniteGrid {
 
 		this.scroll.current.x = this.scroll.target.x = this.scroll.last.x = -this.winW * 0.1;
 		this.scroll.current.y = this.scroll.target.y = this.scroll.last.y = -this.winH * 0.1;
+
+		if (wasList) {
+			// grid was rebuilt at grid positions — snap straight back into list layout
+			this.frozen = false;
+			this.items.forEach((item) => {
+				const fx = item.x + this.scroll.current.x + item.extraX;
+				const fy = item.y + this.scroll.current.y + item.extraY;
+				item.el.style.transform = `translate(${fx}px, ${fy}px)`;
+			});
+			this.toListView(true);
+		}
 	}
 
 	onWheel(e) {
 		e.preventDefault();
+		if (this.frozen) return;
 		const factor = 0.4;
 		this.scroll.target.x -= e.deltaX * factor;
 		this.scroll.target.y -= e.deltaY * factor;
 	}
 
 	onMouseDown(e) {
+		if (this.frozen) return;
 		e.preventDefault();
 		this.isDragging = true;
 		document.documentElement.classList.add('dragging');
@@ -210,6 +385,11 @@ export default class InfiniteGrid {
 	}
 
 	render() {
+		if (this.frozen) {
+			requestAnimationFrame(this.render);
+			return;
+		}
+
 		this.scroll.current.x += (this.scroll.target.x - this.scroll.current.x) * this.scroll.ease;
 		this.scroll.current.y += (this.scroll.target.y - this.scroll.current.y) * this.scroll.ease;
 
